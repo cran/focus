@@ -18,9 +18,33 @@ namespace changepoint {
 using CostFunction = std::function<ChangepointResult(const Info&, const std::vector<double>&)>;
 
 ////////////////////////////////////////////////////////////////////////////////
+// Direction of the candidates.
+//
+// A univariate detector keeps, for each side, only the candidates that can be optimal for a change in that
+// direction, and tags them with it (Candidate::side): "right" for an increase, "left" for a decrease. A two-sided
+// detector keeps one set of each. The pruning only guarantees the direction relative to the pre-change segment.
+// With a known pre-change parameter theta0, the cost of a candidate must therefore be restricted to the post-change
+// parameters on its side of theta0: the log-likelihood is concave in the natural parameter, so the restricted
+// supremum is the unrestricted one when the post-change estimate is on that side, and 0 otherwise.
+//
+// Multivariate candidates are all tagged "right" and have no direction, so this applies to univariate detectors only.
+inline bool has_directed_candidates(const Info& cs) {
+  return dynamic_cast<const OneSideUnivariateInfo*>(&cs) != nullptr ||
+         dynamic_cast<const UnivariateInfo*>(&cs) != nullptr;
+}
+
+// Whether the post-change estimate of a directed candidate is not on its side of theta0, so that its cost is 0.
+// The estimate and theta0 are on the same scale (e.g. the mean, the rate per unit of clock, the proportion).
+inline bool against_direction(const Candidate& c, double estimate, double theta0) {
+  return (c.side == "left") ? (estimate >= theta0) : (estimate <= theta0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // Generic helper to construct a ChangepointResult from a helper that computes
 // per-candidate costs. 'HelperFn' must have signature:
-//   std::vector<double> helper(const std::vector<Candidate>&, const std::vector<double>& S_n, double n, const std::vector<double>& theta0)
+//   std::vector<double> helper(const std::vector<Candidate>&, const std::vector<double>& S_n, double n,
+//                              const std::vector<double>& theta0, bool directed)
+// where directed says whether the candidates carry a direction (see has_directed_candidates).
 template <typename HelperFn>
 inline ChangepointResult compute_from_helper(const Info& cs,
                                              const std::vector<double>& theta0,
@@ -35,7 +59,7 @@ inline ChangepointResult compute_from_helper(const Info& cs,
     return result;
   }
 
-  const std::vector<double> vals = helper(candidates, cs.sn(), cs.n(), theta0);
+  const std::vector<double> vals = helper(candidates, cs.sn(), cs.n(), theta0, has_directed_candidates(cs));
 
   if (vals.empty()) {
     result.changepoint = std::nullopt;
@@ -58,7 +82,8 @@ inline std::vector<double> compute_costs_gaussian_helper(
     const std::vector<Candidate>& candidates,
     const std::vector<double>& S_n,
     double n,
-    const std::vector<double>& theta0) {
+    const std::vector<double>& theta0,
+    bool directed) {
 
   int K = static_cast<int>(candidates.size());
   std::vector<double> costs(K, -1e300);
@@ -77,9 +102,15 @@ inline std::vector<double> compute_costs_gaussian_helper(
     const auto& S_i = c.st;
     auto right_len = n - tau;
 
-    if (tau <= 0 || right_len <= 0 || n <= 0) {
-      // print tau and right_len for debugging
-      // Rcpp::Rcout << "Skipping candidate with tau=" << tau << " and right_len=" << right_len << std::endl;
+    // Without theta0 a change needs a pre-change segment (tau > 0); with theta0 known, a change before the first
+    // observation (tau = 0) is a candidate, as for the other families.
+    if ((!use_theta0 && tau <= 0) || right_len <= 0 || n <= 0) {
+      costs[i] = 0.0;
+      continue;
+    }
+
+    // the mean of the segment, against the known mean theta0
+    if (use_theta0 && directed && against_direction(c, (S_n[0] - S_i[0]) / right_len, theta0[0])) {
       costs[i] = 0.0;
       continue;
     }
@@ -125,18 +156,21 @@ inline std::vector<double> compute_costs_poisson_helper(
     const std::vector<Candidate>& candidates,
     const std::vector<double>& S_n,
     double n,
-    const std::vector<double>& theta0) {
+    const std::vector<double>& theta0,
+    bool directed) {
 
+  // sup over the rate of the log-likelihood of counts st over a clock of length tau
   auto max_l = [](const std::vector<double>& st, double tau) -> double {
     if (tau <= 0) return 0.0;
     double acc = 0.0;
     bool any_nan = false;
     for (double v : st) {
-      double rate = v / static_cast<double>(tau);
-      if (rate <= 0.0) { // log undefined or meaningless -> mark NaN
+      if (v < 0.0) { // negative counts are invalid
         any_nan = true;
         continue;
       }
+      if (v == 0.0) continue; // no events: the supremum, as the rate goes to 0, is 0
+      double rate = v / static_cast<double>(tau);
       double term = -v + v * std::log(rate);
       if (std::isnan(term)) { any_nan = true; }
       else acc += term;
@@ -161,6 +195,12 @@ inline std::vector<double> compute_costs_poisson_helper(
     auto right_len = n - tau;
 
     if (right_len <= 0) {
+      costs[i] = 0.0;
+      continue;
+    }
+
+    // the rate per unit of clock of the segment, against the known rate theta0
+    if (use_theta0 && directed && against_direction(c, (S_n[0] - S_i[0]) / right_len, theta0[0])) {
       costs[i] = 0.0;
       continue;
     }
@@ -221,7 +261,8 @@ inline std::vector<double> compute_costs_bernoulli_helper(
     const std::vector<Candidate>& candidates,
     const std::vector<double>& S_n,
     double n,
-    const std::vector<double>& theta0) {
+    const std::vector<double>& theta0,
+    bool directed) {
 
   // helper: compute max log-likelihood for a vector of successes `st`
   // where each element is number of successes in a block of length `tau`.
@@ -268,6 +309,12 @@ inline std::vector<double> compute_costs_bernoulli_helper(
     auto right_len = n - tau;
 
     if (right_len <= 0) {
+      costs[i] = 0.0;
+      continue;
+    }
+
+    // the proportion of successes in the segment, against the known probability theta0
+    if (use_theta0 && directed && against_direction(c, (S_n[0] - S_i[0]) / right_len, theta0[0])) {
       costs[i] = 0.0;
       continue;
     }
@@ -341,11 +388,13 @@ inline ChangepointResult compute_costs_bernoulli(const Info& cs, const std::vect
 // Gamma per-candidate cost helper
 // shape: user-specified known shape parameter (k > 0)
 // Log-likelihood contribution used:  -right_len * shape * log(theta) - diff * (1/theta)
+// so theta (and theta0) is the scale, and the mean is shape * theta.
 static inline std::vector<double> compute_costs_gamma_impl(
     const std::vector<Candidate>& candidates,
     const std::vector<double>& S_n,
     double n,
     const std::vector<double>& theta0,
+    bool directed,
     double shape) {
 
   if (!(shape > 0.0)) {
@@ -393,6 +442,12 @@ static inline std::vector<double> compute_costs_gamma_impl(
     auto right_len = n - tau;
 
     if (right_len <= 0) {
+      costs[i] = 0.0;
+      continue;
+    }
+
+    // the scale estimate of the segment, against the known scale theta0
+    if (use_theta0 && directed && against_direction(c, (S_n[0] - S_i[0]) / (right_len * shape), theta0[0])) {
       costs[i] = 0.0;
       continue;
     }
@@ -455,8 +510,9 @@ inline ChangepointResult compute_costs_gamma(const Info& cs,
   auto helper = [shape](const std::vector<Candidate>& candidates,
                         const std::vector<double>& S_n,
                         double n,
-                        const std::vector<double>& theta0_inner) {
-    return compute_costs_gamma_impl(candidates, S_n, n, theta0_inner, shape);
+                        const std::vector<double>& theta0_inner,
+                        bool directed) {
+    return compute_costs_gamma_impl(candidates, S_n, n, theta0_inner, directed, shape);
   };
   return compute_from_helper(cs, theta0, helper);
 }

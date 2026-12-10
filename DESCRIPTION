@@ -2,8 +2,8 @@ Package: focus
 Type: Package
 Title: Online Changepoint Detection in Univariate and Multivariate Data
         Streams
-Version: 0.1.11
-Date: 2026-10-14
+Version: 0.1.12
+Date: 2026-12-10
 Authors@R: c(
     person("Gaetano", "Romano", 
            email = "g.romano@lancaster.ac.uk",
@@ -44,9 +44,9 @@ Imports: graphics, Rcpp (>= 1.1.0)
 LinkingTo: Rcpp
 Encoding: UTF-8
 Suggests: ggplot2, testthat (>= 3.0.0)
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2
 NeedsCompilation: yes
-Packaged: 2026-10-14 09:25:34 UTC; romano
+Packaged: 2026-12-10 18:30:59 UTC; romano
 Author: Gaetano Romano [aut, cre, trl],
   Kes Ward [aut],
   Yuntang Fan [aut],
@@ -58,4 +58,4 @@ Author: Gaetano Romano [aut, cre, trl],
     library),
   The Geometry Center [cph] (Copyright holder of bundled 'Qhull' library)
 Repository: CRAN
-Date/Publication: 2026-10-14 09:50:02 UTC
+Date/Publication: 2026-12-10 19:10:14 UTC

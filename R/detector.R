@@ -32,13 +32,16 @@ detector_cands_len.focus_detector <- function(det_ptr, ...) {
 
 #' Get the Number of Observations Processed
 #'
-#' Returns the total number of observations processed by the detector.
+#' Returns the detector's time counter: the number of observations processed
+#' or, if \code{\link{detector_update}()} was called with weights
+#' \code{lambda}, the sum of the weights.
 #'
 #' @param det_ptr A \code{"focus_detector"} object created by
 #'   \code{\link{detector_create}()}.
 #' @param ... Further arguments passed to or from other methods.
 #'
-#' @return Integer. Number of observations processed (current time index).
+#' @return Numeric. The current time index \eqn{n}: the number of observations
+#'   processed, or the sum of their \code{lambda} weights.
 #'
 #' @details
 #' \code{detector_info_n()} is an S3 generic, with a method for

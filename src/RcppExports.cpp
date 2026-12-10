@@ -68,7 +68,7 @@ BEGIN_RCPP
 END_RCPP
 }
 // detector_info_n
-int detector_info_n(SEXP det_ptr);
+double detector_info_n(SEXP det_ptr);
 RcppExport SEXP _focus_detector_info_n(SEXP det_ptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;

@@ -98,8 +98,9 @@ and \code{"focus_projections"} objects, returned by
 }
 \details{
 The \code{print} methods give a compact description of the object: for a
-detector, its type, the number of observations processed and the number of
-candidate changepoints currently stored; for the statistics, the current
+detector, its type, the current time (the number of observations processed,
+or the sum of their \code{lambda} weights) and the number of candidate
+changepoints currently stored; for the statistics, the current
 time, changepoint estimate and test statistic(s); for an offline result, the
 detector type and family, the threshold(s) and the detection, if any; for
 projection index sets, the (0-based) indices of each projection, one

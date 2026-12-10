@@ -27,8 +27,9 @@
 #'
 #' @details
 #' The \code{print} methods give a compact description of the object: for a
-#' detector, its type, the number of observations processed and the number of
-#' candidate changepoints currently stored; for the statistics, the current
+#' detector, its type, the current time (the number of observations processed,
+#' or the sum of their \code{lambda} weights) and the number of candidate
+#' changepoints currently stored; for the statistics, the current
 #' time, changepoint estimate and test statistic(s); for an offline result, the
 #' detector type and family, the threshold(s) and the detection, if any; for
 #' projection index sets, the (0-based) indices of each projection, one
@@ -154,7 +155,7 @@ print.focus_detector <- function(x, ...) {
   type <- attr(x, "type")
   side <- attr(x, "side")
   .focus_field("type", if (is.null(side)) type else paste0(type, " (side = \"", side, "\")"))
-  .focus_field("observations", n)
+  .focus_field("time", format(n, scientific = FALSE))
   if (identical(type, "multivariate") && n > 0L) {
     .focus_field("dimensions", length(detector_info_sn(x)))
   }
@@ -322,7 +323,7 @@ print.summary.focus_detector <- function(x, digits = max(3L, getOption("digits")
   cat("focus detector: summary\n")
   .focus_field("type", if (is.null(x$side)) x$type
                else paste0(x$type, " (side = \"", x$side, "\")"))
-  .focus_field("observations", x$n)
+  .focus_field("time", format(x$n, scientific = FALSE))
   if (!is.null(x$ar_order)) .focus_field("AR order", x$ar_order)
   if (length(x$sn) > 0L) {
     .focus_field(if (length(x$sn) == 1L) "running sum" else "running sums",

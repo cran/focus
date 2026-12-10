@@ -448,6 +448,16 @@ test_that("detector_info_n returns observation count", {
   expect_equal(detector_info_n(det), 10)
 })
 
+test_that("detector_info_n returns the sum of non-integer lambda weights, not truncated", {
+  det <- detector_create(type = "univariate")
+  for (l in c(0.3, 0.2, 0.45)) detector_update(det, 1, lambda = l)
+
+  expect_equal(detector_info_n(det), 0.95)
+  expect_equal(summary(det)$n, 0.95)
+  expect_output(print(det), "time:\\s+0.95")
+  expect_equal(get_statistics(det, family = "poisson")$stopping_time, 0.95)
+})
+
 test_that("detector_info_sn returns cumulative sum (seed 123, first 10 obs)", {
   Y   <- make_gaussian(seed = 123)
   det <- detector_create(type = "univariate")

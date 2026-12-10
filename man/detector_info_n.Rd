@@ -16,10 +16,13 @@ detector_info_n(det_ptr, ...)
 \item{...}{Further arguments passed to or from other methods.}
 }
 \value{
-Integer. Number of observations processed (current time index).
+Numeric. The current time index \eqn{n}: the number of observations
+  processed, or the sum of their \code{lambda} weights.
 }
 \description{
-Returns the total number of observations processed by the detector.
+Returns the detector's time counter: the number of observations processed
+or, if \code{\link{detector_update}()} was called with weights
+\code{lambda}, the sum of the weights.
 }
 \details{
 \code{detector_info_n()} is an S3 generic, with a method for

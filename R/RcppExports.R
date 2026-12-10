@@ -197,6 +197,8 @@ detector_update <- function(det_ptr, y, lambda = 1.0) {
 #' @param theta0 Numeric vector specifying the null hypothesis parameter.
 #'   For univariate detectors: scalar (length-1 vector).
 #'   For multivariate detectors: vector matching the number of dimensions.
+#'   For \code{family = "gamma"} it is the scale (the mean is
+#'   \code{shape * theta0}).
 #'   Default is \code{NULL}.
 #' @param shape Numeric scalar. Shape parameter for gamma distribution.
 #'   Required and must be positive when \code{family = "gamma"}.
@@ -220,6 +222,15 @@ detector_update <- function(det_ptr, y, lambda = 1.0) {
 #' null hypothesis (no change) against the alternative (a change at the optimal
 #' location). The statistic is typically compared against a threshold to
 #' determine if a changepoint should be declared.
+#'
+#' \strong{One-sided detectors.}
+#' A detector created with \code{type = "univariate_one_sided"} returns the
+#' likelihood ratio for a change in its direction only: an increase of the
+#' parameter for \code{side = "right"}, a decrease for \code{side = "left"}.
+#' With \code{theta0} known, this is relative to \code{theta0}, so a segment
+#' whose estimate is on the other side of \code{theta0} contributes 0;
+#' without it, it is relative to the pre-change segment. A two-sided
+#' detector returns the larger of the two.
 #'
 #' \strong{Gamma family.}
 #' When \code{family = "gamma"} a positive \code{shape} parameter must

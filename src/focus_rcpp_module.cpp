@@ -365,6 +365,8 @@ SEXP detector_update(SEXP det_ptr, NumericVector y, double lambda = 1.0) {
 //' @param theta0 Numeric vector specifying the null hypothesis parameter.
 //'   For univariate detectors: scalar (length-1 vector).
 //'   For multivariate detectors: vector matching the number of dimensions.
+//'   For \code{family = "gamma"} it is the scale (the mean is
+//'   \code{shape * theta0}).
 //'   Default is \code{NULL}.
 //' @param shape Numeric scalar. Shape parameter for gamma distribution.
 //'   Required and must be positive when \code{family = "gamma"}.
@@ -388,6 +390,15 @@ SEXP detector_update(SEXP det_ptr, NumericVector y, double lambda = 1.0) {
 //' null hypothesis (no change) against the alternative (a change at the optimal
 //' location). The statistic is typically compared against a threshold to
 //' determine if a changepoint should be declared.
+//'
+//' \strong{One-sided detectors.}
+//' A detector created with \code{type = "univariate_one_sided"} returns the
+//' likelihood ratio for a change in its direction only: an increase of the
+//' parameter for \code{side = "right"}, a decrease for \code{side = "left"}.
+//' With \code{theta0} known, this is relative to \code{theta0}, so a segment
+//' whose estimate is on the other side of \code{theta0} contributes 0;
+//' without it, it is relative to the pre-change segment. A two-sided
+//' detector returns the larger of the two.
 //'
 //' \strong{Gamma family.}
 //' When \code{family = "gamma"} a positive \code{shape} parameter must
@@ -551,10 +562,11 @@ int detector_cands_len(SEXP det_ptr) {
   return static_cast<int>(detector_state(det_ptr)->candidates().size());
 }
 
-// Number of observations, called by the S3 method detector_info_n.focus_detector().
+// Time counter (the number of observations, or the sum of their lambda weights), called by the S3 method
+// detector_info_n.focus_detector(). It is a double: with non-integer lambda an int would truncate it.
 // [[Rcpp::export(.detector_info_n)]]
-int detector_info_n(SEXP det_ptr) {
-  return static_cast<int>(detector_state(det_ptr)->n());
+double detector_info_n(SEXP det_ptr) {
+  return detector_state(det_ptr)->n();
 }
 
 // Cumulative sums, called by the S3 method detector_info_sn.focus_detector().
@@ -572,7 +584,7 @@ List detector_candidates(SEXP det_ptr) {
   // if size is 0, return empty list (as this is arp case)
   if (K == 0) {
     return List::create(
-      Named("tau") = IntegerVector(0),
+      Named("tau") = NumericVector(0),
       Named("st") = List(0),
       Named("side") = CharacterVector(0)
     );
